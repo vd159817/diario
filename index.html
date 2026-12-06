@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Diario</title>
+<meta name="theme-color" content="#111111">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Diario">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --bg:#fafaf7; --fg:#1d1d1b; --muted:#9a9a95; }
+  :root[data-theme="dark"] { --bg:#111111; --fg:#e8e8e3; --muted:#6b6b67; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--fg);
+    font-family: Georgia, 'Times New Roman', serif; transition:background .35s, color .35s; }
+  main { height:100dvh; display:flex; align-items:center; justify-content:center; padding:0 7vw; }
+  textarea {
+    width:100%; max-height:60dvh; background:transparent; color:var(--fg); border:none; outline:none;
+    resize:none; font:inherit; font-size:1.25rem; line-height:1.6; text-align:center; caret-color:var(--fg);
+  }
+  textarea::placeholder { color:var(--muted); opacity:.7; transition:opacity .4s; }
+  .corner { position:fixed; top:0; width:24vw; height:14dvh; z-index:10; background:transparent; border:0; padding:0; }
+  #izq { left:0; } #der { right:0; }
+  #exportar {
+    position:fixed; bottom:max(14px, env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+    background:none; border:none; color:var(--muted); font:inherit; font-size:.8rem; letter-spacing:.12em;
+    text-transform:lowercase; opacity:.55; padding:10px 18px;
+  }
+  #exportar:active { opacity:1; }
+</style>
+</head>
+<body>
+<button class="corner" id="izq" aria-label="Tema día"></button>
+<button class="corner" id="der" aria-label="Tema oscuro"></button>
+
+<main>
+  <textarea id="entrada" rows="1" placeholder="escribe…" enterkeyhint="send" autocomplete="off" spellcheck="true"></textarea>
+</main>
+
+<button id="exportar">exportar</button>
+
+<script>
+(function () {
+  var KEY = 'diario_entradas', TKEY = 'diario_tema';
+  var root = document.documentElement;
+  var ta = document.getElementById('entrada');
+  var meta = document.querySelector('meta[name="theme-color"]');
+
+  function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  function setTema(t) {
+    root.setAttribute('data-theme', t);
+    meta.setAttribute('content', t === 'dark' ? '#111111' : '#fafaf7');
+    save(TKEY, t);
+  }
+  setTema(load(TKEY, 'dark'));
+
+  // Pantalla completa (solo si no está ya instalada como app)
+  var instalada = window.matchMedia('(display-mode: fullscreen)').matches ||
+                  window.matchMedia('(display-mode: standalone)').matches;
+  function inmersivo() {
+    if (instalada) return;
+    var el = document.documentElement;
+    var f = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (f && !document.fullscreenElement && !document.webkitFullscreenElement) {
+      try { var p = f.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(function(){}); } catch (e) {}
+    }
+  }
+  document.addEventListener('pointerdown', inmersivo, { passive: true });
+
+  document.getElementById('izq').addEventListener('click', function () { setTema('light'); });
+  document.getElementById('der').addEventListener('click', function () { setTema('dark'); });
+
+  function ajustar() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, window.innerHeight * 0.6) + 'px'; }
+  ta.addEventListener('input', ajustar);
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function fmt(d) {
+    return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function guardar() {
+    var texto = ta.value.trim();
+    if (!texto) return;
+    var entradas = load(KEY, []);
+    entradas.push({ t: new Date().toISOString(), x: texto });
+    save(KEY, entradas);
+    ta.value = ''; ajustar();
+    ta.placeholder = 'guardado';
+    setTimeout(function () { ta.placeholder = 'escribe…'; }, 1400);
+  }
+
+  // Enter guarda; Shift+Enter hace salto de línea
+  ta.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); guardar(); }
+  });
+
+  document.getElementById('exportar').addEventListener('click', function () {
+    var pendiente = ta.value.trim();
+    if (pendiente) guardar();
+    var entradas = load(KEY, []);
+    if (!entradas.length) { ta.placeholder = 'aún no hay entradas'; setTimeout(function () { ta.placeholder = 'escribe…'; }, 1400); return; }
+    var txt = entradas.map(function (e) { return '[' + fmt(new Date(e.t)) + ']\n' + e.x; }).join('\n\n') + '\n';
+    var blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+    var a = document.createElement('a');
+    var h = new Date();
+    a.href = URL.createObjectURL(blob);
+    a.download = 'diario-' + h.getFullYear() + '-' + pad(h.getMonth() + 1) + '-' + pad(h.getDate()) + '.txt';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  });
+
+  ajustar();
+
+  // Service worker: permite instalar y usar sin internet
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+})();
+</script>
+</body>
+</html>

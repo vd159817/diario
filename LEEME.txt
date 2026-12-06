@@ -1,0 +1,23 @@
+DIARIO - PWA
+============
+
+Archivos (todos deben ir en la MISMA carpeta):
+  index.html, manifest.json, sw.js, icon-192.png, icon-512.png, icon-maskable-512.png
+
+PASO A PASO CON GITHUB PAGES (gratis)
+1. Entra a github.com y crea una cuenta si no tienes.
+2. Crea un repositorio nuevo, por ejemplo "diario", marcado como Public.
+3. Sube los 6 archivos (Add file > Upload files). Que queden en la raíz, no dentro de otra carpeta.
+4. Ve a Settings > Pages. En "Branch" elige main y la carpeta / (root). Guarda.
+5. Espera 1-2 minutos. Te dará una dirección como:
+      https://TUUSUARIO.github.io/diario/
+6. Ábrela en Chrome del móvil. Menú (los tres puntos) > "Instalar app" o "Añadir a pantalla de inicio".
+7. Se abrirá desde su icono, en pantalla completa y funcionará sin internet.
+
+NOTAS
+- Tus entradas se guardan en el navegador de ese teléfono. Si borras los datos de Chrome, se pierden.
+  Usa "exportar" de vez en cuando como respaldo.
+- Las entradas no se comparten entre dispositivos.
+- Si modificas index.html y ya la tenías instalada, cambia VERSION en sw.js (diario-v1 > diario-v2)
+  para que el teléfono descargue la versión nueva.
+- Para convertirla en APK: entra a pwabuilder.com, pega tu dirección de GitHub Pages y descarga el paquete Android.
