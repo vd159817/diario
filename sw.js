@@ -1,6 +1,8 @@
-// Service worker del Diario: guarda los archivos para usar la app sin internet.
-// Si cambias index.html, sube el número de VERSION para que se actualice.
-var VERSION = 'diario-v1';
+// Service worker del Diario.
+// Estrategia: primero internet (así siempre ves la última versión) y,
+// si no hay conexión, usa la copia guardada. Ya no hace falta subir VERSION
+// en cada cambio; solo cámbiala si quieres limpiar el caché viejo.
+var VERSION = 'diario-v2';
 var ARCHIVOS = [
   './',
   './index.html',
@@ -28,8 +30,17 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    caches.match(e.request).then(function (r) {
-      return r || fetch(e.request).catch(function () { return caches.match('./index.html'); });
+    fetch(e.request, { cache: 'no-cache' }).then(function (resp) {
+      // Guarda copia fresca para cuando no haya internet
+      if (resp && resp.ok && resp.type === 'basic') {
+        var copia = resp.clone();
+        caches.open(VERSION).then(function (c) { c.put(e.request, copia); });
+      }
+      return resp;
+    }).catch(function () {
+      return caches.match(e.request).then(function (r) {
+        return r || caches.match('./index.html');
+      });
     })
   );
 });
