@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Diario</title>
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Diario">
@@ -13,69 +13,56 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  :root { --bg:#fafaf7; --fg:#1d1d1b; --muted:#9a9a95; }
-  :root[data-theme="dark"] { --bg:#111111; --fg:#e8e8e3; --muted:#6b6b67; }
+  :root { --bg:#000000; --fg:#e8e8e3; --muted:#6b6b67; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--fg);
-    font-family: Georgia, 'Times New Roman', serif; transition:background .35s, color .35s; }
-  main { height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0 7vw; }
-  #etiqueta { font-size:1.1rem; font-style:italic; letter-spacing:.12em; text-align:center; color:var(--muted);
-    margin-bottom:1.1rem; transition:opacity .3s; min-height:1.5em; }
-  .fade { opacity:0 !important; }
+  html, body {
+    margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--fg);
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+  main {
+    height:100dvh; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; padding:0 7vw; position:relative;
+  }
+  #aviso {
+    position:fixed; top:max(24px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+    font-size:.85rem; font-style:italic; letter-spacing:.12em; color:var(--muted);
+    opacity:0; transition:opacity .3s; pointer-events:none; text-align:center;
+  }
+  #aviso.visible { opacity:.85; }
   textarea {
-    width:100%; min-height:34dvh; max-height:55dvh; background:transparent; color:var(--fg); border:none; outline:none;
+    width:100%; min-height:34dvh; max-height:60dvh; background:transparent; color:var(--fg); border:none; outline:none;
     resize:none; font:inherit; font-size:1.25rem; line-height:1.6; text-align:center; caret-color:var(--fg);
   }
-  textarea::placeholder { color:var(--muted); opacity:.5; }
-  #puntos { display:flex; gap:10px; margin-top:1.4rem; }
-  #puntos i { width:6px; height:6px; border-radius:50%; background:var(--muted); opacity:.3; transition:opacity .3s; }
-  #puntos i.on { opacity:1; }
-  .corner { position:fixed; top:0; width:24vw; height:14dvh; z-index:10; background:transparent; border:0; padding:0; }
-  #izq { left:0; } #der { right:0; }
-  #borrar { left:50%; transform:translateX(-50%); width:44vw; }
-  #compartir {
-    position:fixed; bottom:max(14px, env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
-    background:none; border:none; color:var(--muted); font:inherit; font-size:.8rem; letter-spacing:.12em;
-    text-transform:lowercase; opacity:.55; padding:10px 18px;
+  textarea::placeholder {
+    color:var(--muted); opacity:.45; font-style:italic;
   }
-  #compartir:active { opacity:1; }
+  /* Único botón invisible en medio */
+  #compartir {
+    position:fixed; top:50%; left:50%; transform:translate(-50%, -50%);
+    width:140px; height:70px; background:transparent; border:none; padding:0;
+    z-index:10; cursor:pointer;
+  }
 </style>
 </head>
 <body>
-<button class="corner" id="izq" aria-label="Tema día"></button>
-<button class="corner" id="borrar" aria-label="Borrar entradas"></button>
-<button class="corner" id="der" aria-label="Tema oscuro"></button>
+
+<div id="aviso"></div>
+
+<button id="compartir" aria-label="Compartir"></button>
 
 <main>
-  <div id="etiqueta"></div>
-  <textarea id="entrada" rows="1" placeholder="…" enterkeyhint="next" autocomplete="off" spellcheck="true"></textarea>
-  <div id="puntos"><i></i><i></i><i></i></div>
+  <textarea id="entrada" rows="1" placeholder="escribe aquí" enterkeyhint="send" autocomplete="off" spellcheck="true"></textarea>
 </main>
-
-<button id="compartir">compartir</button>
 
 <script>
 (function () {
-  var KEY = 'diario_entradas', TKEY = 'diario_tema', DKEY = 'diario_borrador';
-  var root = document.documentElement;
+  var KEY = 'diario_entradas';
   var ta = document.getElementById('entrada');
-  var lEl = document.getElementById('etiqueta');
-  var dots = document.querySelectorAll('#puntos i');
-  var meta = document.querySelector('meta[name="theme-color"]');
-
-  var ORDEN = ['a', 'b', 'c'];
-  var ETIQ = { a: 'A · antecedentes', b: 'B · conducta', c: 'C · consecuencias' };
+  var avisoEl = document.getElementById('aviso');
+  var tAviso = null;
 
   function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  function quitar(k) { try { localStorage.removeItem(k); } catch (e) {} }
-
-  function setTema(t) {
-    root.setAttribute('data-theme', t);
-    meta.setAttribute('content', t === 'dark' ? '#111111' : '#fafaf7');
-    save(TKEY, t);
-  }
-  setTema(load(TKEY, 'dark'));
 
   // Pantalla completa (solo si no está ya instalada como app)
   var instalada = window.matchMedia('(display-mode: fullscreen)').matches ||
@@ -90,10 +77,10 @@
   }
   document.addEventListener('pointerdown', inmersivo, { passive: true });
 
-  document.getElementById('izq').addEventListener('click', function () { setTema('light'); });
-  document.getElementById('der').addEventListener('click', function () { setTema('dark'); });
-
-  function ajustar() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, window.innerHeight * 0.55) + 'px'; }
+  function ajustar() {
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(ta.scrollHeight, window.innerHeight * 0.6) + 'px';
+  }
   ta.addEventListener('input', ajustar);
 
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -101,62 +88,44 @@
     return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
 
-  function nuevo() { return { step: 0, r: {}, t: null }; }
-
-  var draft = load(DKEY, null);
-  if (!draft || typeof draft.step !== 'number' || draft.step > 2 || !draft.r) draft = nuevo();
-
-  function etiquetaActual() { return ETIQ[ORDEN[draft.step]]; }
-
-  function render(aviso) {
-    lEl.classList.add('fade');
-    setTimeout(function () {
-      lEl.textContent = aviso || etiquetaActual();
-      for (var i = 0; i < dots.length; i++) dots[i].className = i <= draft.step ? 'on' : '';
-      lEl.classList.remove('fade');
-    }, 150);
-    ta.value = ''; ajustar();
+  function mostrarAviso(txt, ms) {
+    clearTimeout(tAviso);
+    avisoEl.textContent = txt;
+    avisoEl.classList.add('visible');
+    tAviso = setTimeout(function () {
+      avisoEl.classList.remove('visible');
+    }, ms || 1500);
   }
 
-  function mensaje(txt, ms) {
-    lEl.textContent = txt;
-    setTimeout(function () { lEl.textContent = etiquetaActual(); }, ms || 1400);
-  }
-
-  function enviar() {
+  function guardarEntrada() {
     var texto = ta.value.trim();
     if (!texto) return;
-    var fase = ORDEN[draft.step];
-    if (!draft.t) draft.t = new Date().toISOString();
-    draft.r[fase] = texto;
-
-    if (draft.step < 2) {
-      draft.step++;
-      save(DKEY, draft);
-      render();
-    } else {
-      var entradas = load(KEY, []);
-      entradas.push({ t: draft.t, a: draft.r.a, b: draft.r.b, c: draft.r.c });
-      save(KEY, entradas);
-      quitar(DKEY);
-      draft = nuevo();
-      render('guardado');
-      setTimeout(function () { if (draft.step === 0) lEl.textContent = etiquetaActual(); }, 1500);
-    }
+    var entradas = load(KEY, []);
+    entradas.push({ t: new Date().toISOString(), x: texto });
+    save(KEY, entradas);
+    ta.value = '';
+    ajustar();
+    mostrarAviso('guardado');
   }
 
-  // Enter avanza; Shift+Enter hace salto de línea
+  // Enter guarda la entrada; Shift+Enter hace salto de línea
   ta.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      guardarEntrada();
+    }
   });
 
-  // Compartir como archivo .txt
+  // Botón invisible central: compartir como archivo .txt
   document.getElementById('compartir').addEventListener('click', function () {
     var entradas = load(KEY, []);
-    if (!entradas.length) { mensaje('aún no hay entradas'); return; }
+    if (!entradas.length) {
+      mostrarAviso('aún no hay entradas');
+      return;
+    }
     var txt = entradas.map(function (e) {
       var cab = '[' + fmt(new Date(e.t)) + ']\n';
-      if (e.x) return cab + e.x; // entradas antiguas (texto libre)
+      if (e.x) return cab + e.x;
       var s = cab + 'A. Antecedentes: ' + e.a + '\nB. Conducta: ' + e.b + '\nC. Consecuencias: ' + e.c;
       if (e.d) s += '\nAdicional: ' + e.d;
       return s;
@@ -170,7 +139,6 @@
     if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
       navigator.share({ files: [file] }).catch(function () {});
     } else {
-      // Alternativa: descarga el .txt
       var blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -180,27 +148,11 @@
     }
   });
 
-  // Botón invisible (arriba al centro): borrar entradas. Pide tocar dos veces.
-  var armado = false, tBorrar = null;
-  document.getElementById('borrar').addEventListener('click', function () {
-    if (!load(KEY, []).length) { mensaje('no hay entradas'); return; }
-    if (!armado) {
-      armado = true;
-      lEl.textContent = 'toca otra vez para borrar todo';
-      tBorrar = setTimeout(function () { armado = false; lEl.textContent = etiquetaActual(); }, 3000);
-      return;
-    }
-    clearTimeout(tBorrar); armado = false;
-    quitar(KEY);
-    mensaje('borrado');
-  });
-
-  // Tocar cualquier parte de la pantalla enfoca el campo de escritura
+  // Tocar cualquier parte fuera del botón central enfoca el campo de escritura
   document.querySelector('main').addEventListener('click', function () { ta.focus(); });
 
-  render();
+  ajustar();
 
-  // Service worker: permite instalar y usar sin internet
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('sw.js').catch(function () {});
